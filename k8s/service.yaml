@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello-fedramp
+  namespace: hello-fedramp
+  labels:
+    app.kubernetes.io/name: hello-fedramp
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: hello-fedramp
+  ports:
+    - name: https
+      port: 8443
+      targetPort: https
