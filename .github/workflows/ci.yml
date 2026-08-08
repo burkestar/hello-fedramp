@@ -1,0 +1,77 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+
+      - name: go vet
+        working-directory: app
+        run: go vet ./...
+
+      - name: go test
+        working-directory: app
+        run: go test -race -cover ./...
+
+      - name: gosec (SAST)
+        uses: securego/gosec@master
+        with:
+          args: ./app/...
+
+      - name: govulncheck (dependency/vuln scan)
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          cd app && govulncheck ./...
+
+      - name: docker build
+        run: docker build -t hello-fedramp:${{ github.sha }} .
+
+      - name: trivy image scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: hello-fedramp:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+
+      - name: generate SBOM (SPDX)
+        uses: anchore/sbom-action@v0
+        with:
+          image: hello-fedramp:${{ github.sha }}
+          format: spdx-json
+          output-file: sbom.spdx.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom.spdx.json
+
+      - name: install cosign
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: sigstore/cosign-installer@v3
+
+      - name: push and sign image
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag hello-fedramp:${{ github.sha }} "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:${{ github.sha }}"
+          cosign sign --yes "$IMAGE:${{ github.sha }}"
