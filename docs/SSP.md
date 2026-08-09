@@ -958,7 +958,7 @@ The deployed baseline is entirely infrastructure-as-code. `kustomization.yaml`
 enumerates every namespace, workload, and policy resource that constitutes
 the baseline; the `Dockerfile` defines the exact build baseline — both base
 images are pinned to an immutable content digest (`@sha256:...`), not just
-a mutable tag, so `golang:1.24` and `distroless/static-debian12:nonroot`
+a mutable tag, so `golang:1.26` and `distroless/static-debian12:nonroot`
 resolve to the exact same bytes on every build until the digest is
 deliberately bumped. Any deviation from these files shows up as a git diff,
 not undetected runtime drift.
@@ -1066,7 +1066,7 @@ document maintained outside this repository.
 **Status:** Implemented
 **Responsible role:** Customer (this repository)
 
-`go.mod` declares module `hello-fedramp` at `go 1.24` with no `require`
+`go.mod` declares module `hello-fedramp` at `go 1.26` with no `require`
 block whatsoever — zero third-party or open-source packages are used,
 eliminating third-party license-compliance risk entirely. `govulncheck`
 additionally confirms the Go standard library itself carries no known
@@ -2516,7 +2516,7 @@ commit SHA — so builds are genuinely reproducible, and any
 toolchain/base-image/action change is an explicit, reviewable diff rather
 than a silent drift the next time a floating tag moves.
 
-**Evidence:** `app/go.mod:3` (go 1.24), `.github/workflows/ci.yml:23-25` (setup-go pinned to 1.24), `Dockerfile:2,11` (digest-pinned golang:1.24, distroless-debian12:nonroot), `.github/workflows/ci.yml:21,23,63,72,87` (first-party actions pinned to commit SHAs)
+**Evidence:** `app/go.mod:3` (go 1.26), `.github/workflows/ci.yml:23-25` (setup-go pinned to 1.26), `Dockerfile:2,11` (digest-pinned golang:1.26.5, distroless-debian12:nonroot), `.github/workflows/ci.yml:21,23,63,72,87` (first-party actions pinned to commit SHAs)
 
 ---
 
@@ -2608,13 +2608,13 @@ demonstration project has no employment records to cite.
 **Responsible role:** Customer (this repository)
 
 `govulncheck` scans against the currently supported Go standard library
-on every CI run, and `go.mod` pins to Go 1.24, an actively supported
+on every CI run, and `go.mod` pins to Go 1.26, an actively supported
 toolchain release — so an end-of-life stdlib or toolchain would surface
 immediately as scan findings or a stale pin. The zero-third-party-
 dependency posture also means there is no vendored or abandoned
 dependency that could silently age out of support.
 
-**Evidence:** `app/go.mod:3` (go 1.24), `.github/workflows/ci.yml:41-44` (govulncheck)
+**Evidence:** `app/go.mod:3` (go 1.26), `.github/workflows/ci.yml:41-44` (govulncheck)
 
 ---
 
@@ -3160,7 +3160,7 @@ which collapses the supply chain to just two digest-pinned, well-known
 upstream sources (the Go toolchain and the distroless base image) rather
 than a sprawling transitive dependency tree.
 
-**Evidence:** `app/go.mod:1-5` (empty require list), `Dockerfile:2,11` (golang:1.24 and distroless-debian12:nonroot base images, both pinned by `@sha256` digest)
+**Evidence:** `app/go.mod:1-5` (empty require list), `Dockerfile:2,11` (golang:1.26.5 and distroless-debian12:nonroot base images, both pinned by `@sha256` digest)
 
 ---
 
