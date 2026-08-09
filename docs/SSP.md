@@ -130,8 +130,18 @@ permanently fixed coordinates.
 
 ## Control Implementation Summary
 
-216 base controls from the FedRAMP High baseline (NIST SP 800-53 Rev 5) are
-addressed below, grouped by family:
+216 controls are addressed below, grouped by family. This set is the
+FedRAMP High baseline's base controls (NIST SP 800-53 Rev 5) **plus** the
+16 organization-wide PM (Program Management) controls, which FedRAMP
+explicitly does not assign to any impact-level baseline — PM is an
+agency-level responsibility, included here anyway for completeness rather
+than because it's part of the High baseline proper. Family membership for
+the remaining 19 families was determined from general knowledge of NIST SP
+800-53 Rev 5 rather than a line-by-line diff against FedRAMP's published
+baseline spreadsheet; a real submission must be checked against that
+authoritative source, since individual control-to-baseline assignments
+(particularly enhancement-only or privacy-baseline items) can differ from
+what's reproduced here.
 
 | Family | Implemented | Inherited | Not Applicable | Hybrid | Total |
 |---|---|---|---|---|---|
@@ -266,7 +276,7 @@ Security Admission label, the workload has the minimum OS- and
 cluster-level privilege necessary to serve HTTP responses and nothing
 more.
 
-**Evidence:** `k8s/deployment.yaml:21-27` (pod securityContext), `k8s/deployment.yaml:42-46` (container securityContext), `k8s/serviceaccount.yaml:6` (automountServiceAccountToken: false), `k8s/namespace.yaml:5-8` (Pod Security Admission restricted)
+**Evidence:** `k8s/deployment.yaml:22-28` (pod securityContext), `k8s/deployment.yaml:43-47` (container securityContext), `k8s/serviceaccount.yaml:6` (automountServiceAccountToken: false), `k8s/namespace.yaml:5-8` (Pod Security Admission restricted)
 
 #### AC-7 — Unsuccessful Logon Attempts
 
@@ -606,7 +616,7 @@ events (all inbound requests) is fixed and total for this system's small
 attack surface; there is no route or code path that bypasses the logging
 middleware.
 
-**Evidence:** `app/main.go:39` (handler chain wraps every route in withAccessLog), `app/main.go:140-159` (withAccessLog implementation)
+**Evidence:** `app/main.go:39` (handler chain wraps every route in withAccessLog), `app/main.go:140-177` (withAccessLog implementation)
 
 #### AU-3 — Content of Audit Records
 
@@ -619,7 +629,7 @@ address, and user agent — covering what event occurred, when, its outcome
 (status code), and the source of the request, satisfying the required
 audit-record content elements for this system's scope.
 
-**Evidence:** `app/main.go:119-128` (accessLogEntry struct), `app/main.go:146-155` (fields populated per request)
+**Evidence:** `app/main.go:119-128` (accessLogEntry struct), `app/main.go:156-165` (fields populated per request)
 
 #### AU-4 — Audit Log Storage Capacity
 
@@ -634,7 +644,7 @@ is reached, is the responsibility of the inherited cluster-level log
 pipeline (e.g., a Fluent Bit/CloudWatch or equivalent sink) that this
 repository does not configure.
 
-**Evidence:** `k8s/deployment.yaml:44` (readOnlyRootFilesystem: true — no local log storage exists to exhaust)
+**Evidence:** `k8s/deployment.yaml:45` (readOnlyRootFilesystem: true — no local log storage exists to exhaust)
 
 #### AU-5 — Response to Audit Logging Process Failures
 
@@ -649,7 +659,7 @@ on a broken log pipeline (e.g., the log shipper being down) is an
 inherited cluster-monitoring capability this repository does not
 implement or configure.
 
-**Evidence:** `app/main.go:156-158` (best-effort log write with no failure-path handling — logging failures are not surfaced by the application itself)
+**Evidence:** `app/main.go:166-168` (best-effort log write with no failure-path handling — logging failures are not surfaced by the application itself)
 
 #### AU-6 — Audit Record Review, Analysis, and Reporting
 
@@ -664,7 +674,7 @@ ingestion, alerting rules, a periodic review cadence — is an inherited
 organizational/cluster capability that ships stdout off the pod; this
 repository does not configure or operate that pipeline.
 
-**Evidence:** `app/main.go:156-157` (json.Marshal → single-line structured JSON, machine-parseable by design)
+**Evidence:** `app/main.go:166-167` (json.Marshal → single-line structured JSON, machine-parseable by design)
 
 #### AU-7 — Audit Record Reduction and Report Generation
 
@@ -691,7 +701,7 @@ before the record is emitted. Using a single consistent UTC clock source
 and standard format directly satisfies this control's requirement for
 reliable, correlatable time sources in audit records.
 
-**Evidence:** `app/main.go:147` (`Time: start.UTC().Format(time.RFC3339Nano)`)
+**Evidence:** `app/main.go:157` (`Time: start.UTC().Format(time.RFC3339Nano)`)
 
 #### AU-9 — Protection of Audit Information
 
@@ -706,7 +716,7 @@ Protecting the audit trail *after* collection (encryption at rest,
 access-controlled log storage, integrity monitoring) is an inherited
 capability of the platform's log pipeline.
 
-**Evidence:** `k8s/deployment.yaml:44` (readOnlyRootFilesystem: true), `k8s/deployment.yaml:45-46` (capabilities drop: ALL)
+**Evidence:** `k8s/deployment.yaml:45` (readOnlyRootFilesystem: true), `k8s/deployment.yaml:46-47` (capabilities drop: ALL)
 
 #### AU-10 — Non-repudiation
 
@@ -736,7 +746,7 @@ inherited cluster log pipeline's configured retention policy, which is
 not defined anywhere in this codebase and must be configured at the
 platform layer.
 
-**Evidence:** `app/main.go:157` (logs are written to stdout only via logger.Println; no retention configuration exists in this repository)
+**Evidence:** `app/main.go:167` (logs are written to stdout only via logger.Println; no retention configuration exists in this repository)
 
 #### AU-12 — Audit Record Generation
 
@@ -750,7 +760,7 @@ route). There is no per-handler opt-in/opt-out — `helloHandler`,
 `healthzHandler`, and `readyzHandler` are all wrapped identically at the
 point where the server's handler chain is constructed.
 
-**Evidence:** `app/main.go:39` (`withRecovery(withSecurityHeaders(withAccessLog(logger, newMux())))`), `app/main.go:140-159` (withAccessLog)
+**Evidence:** `app/main.go:39` (`withRecovery(logger, withSecurityHeaders(withAccessLog(logger, newMux())))`), `app/main.go:140-177` (withAccessLog)
 
 #### AU-13 — Monitoring for Information Disclosure
 
@@ -829,7 +839,7 @@ control-by-control interviews and artifact review for the full baseline)
 is inherited from the organization's assessment program and is not
 something CI automation alone can satisfy.
 
-**Evidence:** `.github/workflows/ci.yml:31-34` (gosec), `.github/workflows/ci.yml:36-39` (govulncheck), `.github/workflows/ci.yml:44-49` (trivy, exit-code 1 on HIGH/CRITICAL)
+**Evidence:** `.github/workflows/ci.yml:35-39` (gosec), `.github/workflows/ci.yml:41-44` (govulncheck), `.github/workflows/ci.yml:49-54` (trivy, exit-code 1 on HIGH/CRITICAL)
 
 #### CA-3 — Information Exchange
 
@@ -890,7 +900,7 @@ formal ConMon strategy document, monthly/annual reporting cadence to the
 authorizing body, and POA&M integration are inherited organizational
 program activities this repository does not perform.
 
-**Evidence:** `.github/workflows/ci.yml:3-6` (triggers on every push and pull_request), `.github/workflows/ci.yml:36-49` (govulncheck + trivy scans)
+**Evidence:** `.github/workflows/ci.yml:3-10` (triggers on every push, pull_request, and a weekly schedule), `.github/workflows/ci.yml:41-54` (govulncheck + trivy scans)
 
 #### CA-8 — Penetration Testing
 
@@ -937,7 +947,7 @@ automation rather than described on paper: a pull-request-gated CI pipeline
 and a declarative kustomize manifest set define and enforce the actual
 change process every commit must pass through.
 
-**Evidence:** `.github/workflows/ci.yml:1-77`; `k8s/kustomization.yaml:1-11`
+**Evidence:** `.github/workflows/ci.yml:1-106`; `k8s/kustomization.yaml:1-11`
 
 #### CM-2 — Baseline Configuration
 
@@ -946,12 +956,14 @@ change process every commit must pass through.
 
 The deployed baseline is entirely infrastructure-as-code. `kustomization.yaml`
 enumerates every namespace, workload, and policy resource that constitutes
-the baseline; the `Dockerfile` defines the exact build baseline (pinned
-`golang:1.24` builder, `distroless/static-debian12:nonroot` runtime, static
-binary, no shell). Any deviation from these files shows up as a git diff,
+the baseline; the `Dockerfile` defines the exact build baseline — both base
+images are pinned to an immutable content digest (`@sha256:...`), not just
+a mutable tag, so `golang:1.24` and `distroless/static-debian12:nonroot`
+resolve to the exact same bytes on every build until the digest is
+deliberately bumped. Any deviation from these files shows up as a git diff,
 not undetected runtime drift.
 
-**Evidence:** `k8s/kustomization.yaml:1-11`; `Dockerfile:1-13`
+**Evidence:** `k8s/kustomization.yaml:1-11`; `Dockerfile:1-16`
 
 #### CM-3 — Configuration Change Control
 
@@ -964,7 +976,7 @@ a merge can land, and the image publish-and-sign step is additionally
 gated to run only on pushes to `main`, so no change reaches a distributable
 artifact without first passing the automated control gate.
 
-**Evidence:** `.github/workflows/ci.yml:3-6, 66-77`
+**Evidence:** `.github/workflows/ci.yml:3-10, 68-76`
 
 #### CM-4 — Impact Analysis
 
@@ -978,7 +990,7 @@ merge: `go vet` (static correctness), `gosec` (SAST), `govulncheck`
 CI on every push and pull request, giving an automated impact assessment
 rather than a manual, skippable step.
 
-**Evidence:** `.github/workflows/ci.yml:25-51`
+**Evidence:** `.github/workflows/ci.yml:27-54`
 
 #### CM-5 — Access Restrictions for Change
 
@@ -993,7 +1005,7 @@ GitHub repository permissions and branch-protection rules administered by
 the customer organization outside this repository's files, and is
 therefore inherited.
 
-**Evidence:** `.github/workflows/ci.yml:11-17, 66-77`
+**Evidence:** `.github/workflows/ci.yml:15-19, 78-106`
 
 #### CM-6 — Configuration Settings
 
@@ -1006,7 +1018,7 @@ TLS minimum version, request timeouts, and security response headers are
 defined in `main.go`; pod/container `securityContext`, resource limits, and
 probe configuration are defined in `deployment.yaml`.
 
-**Evidence:** `app/main.go:21-30, 48-50, 95-105`; `k8s/deployment.yaml:21-27, 42-53`
+**Evidence:** `app/main.go:21-30, 48-50, 95-105`; `k8s/deployment.yaml:22-28, 43-54`
 
 #### CM-7 — Least Functionality
 
@@ -1019,7 +1031,7 @@ Go binary itself. There is nothing in the container an attacker could use
 to pivot even with code execution, and no unnecessary services or ports are
 exposed beyond 8443.
 
-**Evidence:** `Dockerfile:9-13`
+**Evidence:** `Dockerfile:11-15`
 
 #### CM-8 — System Component Inventory
 
@@ -1033,7 +1045,7 @@ container image on every run and uploads it as a build artifact, giving a
 machine-readable component inventory of the shipped image, not just the
 source tree.
 
-**Evidence:** `k8s/kustomization.yaml:1-11`; `app/go.mod:1-5`; `.github/workflows/ci.yml:53-63`
+**Evidence:** `k8s/kustomization.yaml:1-11`; `app/go.mod:1-5`; `.github/workflows/ci.yml:56-66`
 
 #### CM-9 — Configuration Management Plan
 
@@ -1060,7 +1072,7 @@ eliminating third-party license-compliance risk entirely. `govulncheck`
 additionally confirms the Go standard library itself carries no known
 vulnerabilities on every CI run.
 
-**Evidence:** `app/go.mod:1-5`; `.github/workflows/ci.yml:38-41`
+**Evidence:** `app/go.mod:1-5`; `.github/workflows/ci.yml:41-44`
 
 #### CM-11 — User-Installed Software
 
@@ -1074,7 +1086,7 @@ capabilities and denies privilege escalation. There is no mechanism by
 which a process could install software into the running container even
 with code execution.
 
-**Evidence:** `Dockerfile:9-13`; `k8s/deployment.yaml:42-46`
+**Evidence:** `Dockerfile:11-15`; `k8s/deployment.yaml:43-47`
 
 #### CM-12 — Information Location
 
@@ -1082,17 +1094,19 @@ with code execution.
 **Responsible role:** Customer (this repository, application state) / Cloud Service Provider (log platform)
 
 The application itself is stateless and stores no persistent information —
-no database, cache, or data volume (the deployment mounts only a read-only
-TLS secret and a size-capped ephemeral `/tmp`). The only information the
-system produces is a structured JSON access-log entry per request, written
-to stdout; where that stream is collected, indexed, and retained is a
-CSP/cluster logging-platform decision inherited from the platform layer.
+no database, cache, or data volume; the deployment mounts nothing but a
+read-only TLS secret (there is no writable volume of any kind, since the
+container needs none). The only information the system produces is a
+structured JSON access-log entry per request, written to stdout; where
+that stream is collected, indexed, and retained is a CSP/cluster
+logging-platform decision inherited from the platform layer.
 
-**Evidence:** `k8s/deployment.yaml:75-88`; `app/main.go:140-160`
+**Evidence:** `k8s/deployment.yaml:76-84` (tls secret volume, the only volume defined); `app/main.go:140-177`
 
 #### CM-13 — Data Action Mapping
 
 **Status:** Not Applicable
+**Responsible role:** Not Applicable
 
 This control concerns mapping how a system processes personally
 identifiable information. This system processes no PII and takes no data
@@ -1113,11 +1127,12 @@ manage): the pipeline installs cosign, pushes the image to the registry,
 and signs it, giving downstream consumers a verifiable provenance
 attestation of the image's origin build.
 
-**Evidence:** `.github/workflows/ci.yml:65-77`
+**Evidence:** `.github/workflows/ci.yml:94-106`
 
 #### CP-1 — Contingency Planning Policy and Procedures
 
 **Status:** Inherited
+**Responsible role:** Organization
 
 No CP policy document exists in this repository. The organization's
 contingency planning policy and procedures — scope, roles, review cadence
@@ -1135,19 +1150,22 @@ policy artifact.
 **Responsible role:** Customer (this repository, resilience mechanics) / Customer organization (plan document)
 
 The application-level resilience a contingency plan would rely on is
-implemented in the Deployment spec: 2 replicas spread across hosts via
-`topologySpreadConstraints`, a PodDisruptionBudget guaranteeing
-`minAvailable` during voluntary disruption, and graceful SIGTERM-triggered
-shutdown giving in-flight requests up to 15s to drain. The formal,
-documented Contingency Plan (RTO/RPO, activation criteria, alternate-site
-procedures) is maintained by the customer organization outside this
-repository.
+implemented across the Deployment and HPA: a minimum of 2 replicas spread
+across hosts via `topologySpreadConstraints`, with replica count owned by
+the HorizontalPodAutoscaler (`minReplicas: 2`) rather than hardcoded in
+the Deployment so the two never fight each other on re-apply, a
+PodDisruptionBudget guaranteeing `minAvailable` during voluntary
+disruption, and graceful SIGTERM-triggered shutdown giving in-flight
+requests up to 15s to drain. The formal, documented Contingency Plan
+(RTO/RPO, activation criteria, alternate-site procedures) is maintained by
+the customer organization outside this repository.
 
-**Evidence:** `k8s/deployment.yaml:9, 28-34`; `k8s/poddisruptionbudget.yaml:7`; `app/main.go:53, 63-70`
+**Evidence:** `k8s/hpa.yaml:11-12` (minReplicas: 2), `k8s/deployment.yaml:29-35` (topologySpreadConstraints); `k8s/poddisruptionbudget.yaml:7`; `app/main.go:53, 63-70`
 
 #### CP-3 — Contingency Training
 
 **Status:** Inherited
+**Responsible role:** Organization
 
 Personnel training on contingency/disaster-recovery procedures is delivered
 through the customer organization's security awareness and training
@@ -1159,6 +1177,7 @@ artifact appropriate to a microservice's source repository.
 #### CP-4 — Contingency Plan Testing
 
 **Status:** Inherited
+**Responsible role:** Organization
 
 Formal contingency plan testing (tabletop or functional DR exercises,
 after-action reporting) is conducted and documented at the organizational
@@ -1172,6 +1191,7 @@ procedures.
 #### CP-6 — Alternate Storage Site
 
 **Status:** Inherited
+**Responsible role:** Cloud Service Provider (assumed FedRAMP High-authorized IaaS)
 
 This application persists no data of its own to back up — it is fully
 stateless, with no database or persistent volume. To the extent the
@@ -1185,6 +1205,7 @@ replication) and is inherited, not implemented in this repository.
 #### CP-7 — Alternate Processing Site
 
 **Status:** Inherited
+**Responsible role:** Cloud Service Provider (assumed FedRAMP High-authorized IaaS)
 
 Provisioning and failover to an alternate processing region or availability
 zone is a capability of the underlying FedRAMP High IaaS and its cluster
@@ -1198,6 +1219,7 @@ activation procedures are inherited infrastructure.
 #### CP-8 — Telecommunications Services
 
 **Status:** Inherited
+**Responsible role:** Cloud Service Provider (assumed FedRAMP High-authorized IaaS)
 
 Redundant network and telecommunications connectivity into the hosting
 environment is provided by the assumed CSP (e.g., AWS GovCloud, Azure
@@ -1210,6 +1232,7 @@ configures external telecommunications paths.
 #### CP-9 — System Backup
 
 **Status:** Inherited
+**Responsible role:** Cloud Service Provider (assumed FedRAMP High-authorized IaaS)
 
 The application holds no state to back up — it is fully stateless, and its
 entire deployed configuration already lives durably in this git repository
@@ -1234,11 +1257,12 @@ a catastrophic event (rebuilding a destroyed cluster/namespace from IaC,
 restoring platform-level state) relies on the inherited CSP infrastructure
 and organizational DR procedures.
 
-**Evidence:** `k8s/deployment.yaml:54-74`; `k8s/poddisruptionbudget.yaml:7`
+**Evidence:** `k8s/deployment.yaml:55-75`; `k8s/poddisruptionbudget.yaml:7`
 
 #### CP-13 — Alternate Communications Protocols
 
 **Status:** Inherited
+**Responsible role:** Cloud Service Provider (assumed FedRAMP High-authorized IaaS)
 
 Provision of a fallback communications path if the primary network fails
 (e.g., out-of-band management, secondary ISP) is an infrastructure-layer
@@ -1251,6 +1275,7 @@ protocol (HTTPS/TLS 1.2+ on 8443) and no fallback of its own.
 #### IA-1 — Identification and Authentication Policy and Procedures
 
 **Status:** Inherited
+**Responsible role:** Organization
 
 This is policy governance, distinct from whether this particular system
 happens to need authenticators. Even though this service has no users or
@@ -1265,6 +1290,7 @@ artifact of this repository.
 #### IA-2 — Identification and Authentication (Organizational Users)
 
 **Status:** Not Applicable
+**Responsible role:** Not Applicable
 
 The system has no organizational users, no login mechanism, and no
 authenticated sessions of any kind — it serves one static public response.
@@ -1275,6 +1301,7 @@ There is no authenticator to manage, issue, or revoke.
 #### IA-3 — Device Identification and Authentication
 
 **Status:** Not Applicable
+**Responsible role:** Not Applicable
 
 The system does not identify or authenticate connecting client devices in
 any way — every request is served identically to any TCP client that
@@ -1287,17 +1314,19 @@ device population this system manages or authenticates.
 #### IA-4 — Identifier Management
 
 **Status:** Not Applicable
+**Responsible role:** Not Applicable
 
 The system issues no identifiers to users, devices, or accounts — there is
 no account store, username, or per-entity ID of any kind. The only
 "identifier" generated anywhere is a random per-request correlation ID for
 log tracing, which identifies a single log line, not a person or device.
 
-**Evidence:** N/A — `app/main.go:162-168` (`newRequestID`) is a log-correlation value only, unrelated to IA-4's subject matter.
+**Evidence:** N/A — `app/main.go:179-185` (`newRequestID`) is a log-correlation value only, unrelated to IA-4's subject matter.
 
 #### IA-5 — Authenticator Management
 
 **Status:** Not Applicable
+**Responsible role:** Not Applicable
 
 There are no authenticators (passwords, tokens, PKI credentials tied to an
 identity) issued or managed by this system. The one credential-shaped
@@ -1307,11 +1336,12 @@ confidentiality/integrity control), not an entity's identity to the
 system, and its provisioning/rotation is handled by the platform outside
 this repo.
 
-**Evidence:** N/A — no authenticator-management code exists; `k8s/deployment.yaml:75-78, 82-85` mounts the TLS secret but does not create or rotate it.
+**Evidence:** N/A — no authenticator-management code exists; `k8s/deployment.yaml:77-79, 80-84` mounts the TLS secret but does not create or rotate it.
 
 #### IA-6 — Authentication Feedback
 
 **Status:** Not Applicable
+**Responsible role:** Not Applicable
 
 There is no authentication prompt or process in this system, so there is
 no authentication feedback (e.g., masked password entry) to obscure. This
@@ -1325,18 +1355,21 @@ control's subject matter does not exist here.
 **Responsible role:** Customer (this repository)
 
 Although this system performs no entity authentication, it does use a
-FIPS 140-3 validated cryptographic module for all cryptographic operations
+FIPS 140-3-mode Go Cryptographic Module for all cryptographic operations
 it performs (the TLS handshake, request-ID randomness): `go.mod` sets
-`godebug fips140=on`, enabling Go's native FIPS 140-3 crypto module, and
-the Dockerfile build stage sets `GOFIPS140=latest` to build against it.
-This satisfies the control's intent that any cryptography the system
-relies on meets federally-approved validation standards.
+`godebug fips140=on`, and the Dockerfile build stage pins
+`GOFIPS140=v1.0.0` — a specific module version, not the floating `latest`
+alias that tracks an unvalidated in-development snapshot (see SC-13 for
+the caveat on confirming that exact version against the current CMVP
+listing). This satisfies the control's intent that any cryptography the
+system relies on meets federally-approved validation standards.
 
-**Evidence:** `app/go.mod:5`; `Dockerfile:6`
+**Evidence:** `app/go.mod:5`; `Dockerfile:8`
 
 #### IA-8 — Identification and Authentication (Non-Organizational Users)
 
 **Status:** Not Applicable
+**Responsible role:** Not Applicable
 
 The system serves the public internet with no distinction between
 organizational and non-organizational callers — every caller, regardless
@@ -1348,6 +1381,7 @@ is no non-organizational-user identity to establish or federate.
 #### IA-9 — Service Identification and Authentication
 
 **Status:** Not Applicable
+**Responsible role:** Not Applicable
 
 This is a single, standalone service with no calls to or from other
 services — it makes no outbound requests and has no upstream or downstream
@@ -1355,11 +1389,12 @@ service dependency to identify or authenticate. Its ServiceAccount token,
 which could otherwise be used to establish a cluster-API service identity,
 is explicitly not mounted.
 
-**Evidence:** N/A — `k8s/serviceaccount.yaml:6` and `k8s/deployment.yaml:20` both set `automountServiceAccountToken: false`; `app/main.go` makes no outbound network calls.
+**Evidence:** N/A — `k8s/serviceaccount.yaml:6` and `k8s/deployment.yaml:21` both set `automountServiceAccountToken: false`; `app/main.go` makes no outbound network calls.
 
 #### IA-11 — Re-authentication
 
 **Status:** Not Applicable
+**Responsible role:** Not Applicable
 
 Re-authentication requires an initial authenticated session to renew.
 Since no authentication or session of any kind exists in this system,
@@ -1370,6 +1405,7 @@ there is nothing to re-authenticate.
 #### IA-12 — Identity Proofing
 
 **Status:** Not Applicable
+**Responsible role:** Not Applicable
 
 Identity proofing applies to enrolling and verifying the real-world
 identity behind an issued credential. This system issues no credentials
@@ -1394,6 +1430,7 @@ outside this repository.
 #### IR-2 — Incident Response Training
 
 **Status:** Inherited
+**Responsible role:** Organization
 
 Training personnel to recognize, report, and respond to incidents is
 delivered through the customer organization's security awareness and IR
@@ -1405,6 +1442,7 @@ this repository.
 #### IR-3 — Incident Response Testing
 
 **Status:** Inherited
+**Responsible role:** Organization
 
 Formal incident response exercises (tabletop or functional) validating the
 organization's IR procedures are conducted at the program level, not
@@ -1427,7 +1465,7 @@ to the client. The actual handling process — triage, containment,
 eradication, recovery, post-incident review — is executed by the customer
 organization's IR team using this data, an inherited program capability.
 
-**Evidence:** `app/main.go:119-128, 140-160, 107-117`
+**Evidence:** `app/main.go:119-128, 140-177, 107-117`
 
 #### IR-5 — Incident Monitoring
 
@@ -1442,7 +1480,7 @@ across the fleet (SIEM ingestion, alerting) is a platform/organizational
 capability inherited from the CSP logging layer and the customer's
 security operations program.
 
-**Evidence:** `app/main.go:140-160`
+**Evidence:** `app/main.go:140-177`
 
 #### IR-6 — Incident Reporting
 
@@ -1461,6 +1499,7 @@ the customer organization's IR program, and is inherited.
 #### IR-7 — Incident Response Assistance
 
 **Status:** Inherited
+**Responsible role:** Organization
 
 Access to incident-response support and advisory resources (an internal IR
 team, a retained forensics vendor, or similar) is an organizational
@@ -1472,6 +1511,7 @@ something a single microservice's repository provides.
 #### IR-8 — Incident Response Plan
 
 **Status:** Inherited
+**Responsible role:** Organization
 
 The formal, comprehensive Incident Response Plan (roles, communication
 trees, coordination with external parties, plan maintenance cadence)
@@ -1484,6 +1524,7 @@ its systems; it is broader than, and distinct from, this repository's
 #### IR-9 — Information Spillage Response
 
 **Status:** Inherited
+**Responsible role:** Organization
 
 This system's only response body is a fixed, non-sensitive
 "Hello, World!" string, and it stores no data, so the realistic spillage
@@ -1523,7 +1564,7 @@ base image current: `govulncheck` and `trivy` run on every push/PR and fail
 the build on known-vulnerable code or HIGH/CRITICAL image findings, forcing
 remediation before merge rather than on an ad hoc maintenance window.
 
-**Evidence:** `.github/workflows/ci.yml:38-41` (govulncheck), `.github/workflows/ci.yml:46-51` (trivy); CSP maintenance records — N/A, inherited.
+**Evidence:** `.github/workflows/ci.yml:41-44` (govulncheck), `.github/workflows/ci.yml:49-54` (trivy); CSP maintenance records — N/A, inherited.
 
 #### MA-3 — Maintenance Tools
 
@@ -1578,7 +1619,7 @@ container image current against newly disclosed vulnerabilities:
 caught the next time CI executes rather than waiting for a scheduled
 maintenance window.
 
-**Evidence:** `.github/workflows/ci.yml:38-41` (govulncheck), `.github/workflows/ci.yml:46-51` (trivy, exit-code 1 on findings); CSP hardware SLA — N/A, inherited.
+**Evidence:** `.github/workflows/ci.yml:41-44` (govulncheck), `.github/workflows/ci.yml:49-54` (trivy, exit-code 1 on findings); CSP hardware SLA — N/A, inherited.
 
 #### MP-1 — Policy and Procedures
 
@@ -1600,10 +1641,11 @@ there is no per-system media policy for this repository to author.
 **Responsible role:** N/A
 
 There is no removable media (USB drives, tape, optical discs, etc.) in
-this system to which access could be restricted. The only writable storage
-the container ever touches is a size-limited `emptyDir` scratch volume
-that is destroyed with the pod (`k8s/deployment.yaml:79-80,86-88`), which
-is not "media" in the sense this control addresses.
+this system to which access could be restricted. The container has no
+writable storage at all — the root filesystem is read-only
+(`k8s/deployment.yaml:45`) and no scratch/emptyDir volume is mounted,
+since the application never writes to disk — so there is no storage
+location that is "media" in the sense this control addresses.
 
 **Evidence:** N/A — no removable or physical media exists in this system.
 
@@ -1625,10 +1667,9 @@ at rest of any kind.
 **Responsible role:** N/A
 
 There is no media to store. The container's root filesystem is mounted
-read-only (`k8s/deployment.yaml:44`), and its one writable path is a
-16Mi `emptyDir` (`k8s/deployment.yaml:79-80,86-88`) that never persists
-past the pod's lifecycle — it is not a media storage location subject to
-this control.
+read-only (`k8s/deployment.yaml:45`) and no writable volume of any kind
+is mounted — there is no storage location, ephemeral or otherwise, for
+this control to govern.
 
 **Evidence:** N/A — no removable or physical media exists in this system.
 
@@ -1664,7 +1705,7 @@ read-only and ephemeral, destroyed on pod termination.
 
 There is no removable media in play, so there are no restrictions on media
 use to define or enforce. The container image itself explicitly excludes
-a shell or package manager (`Dockerfile:9`, distroless nonroot base),
+a shell or package manager (`Dockerfile:11`, distroless nonroot base),
 which forecloses any interactive path to attaching or using external
 media even if a pod were compromised.
 
@@ -1862,7 +1903,7 @@ site" — it is a container image and manifests deployed to a cluster.
 Physical siting of system components to minimize environmental/physical
 hazard exposure is a CSP data-center design decision. This repository's
 Kubernetes manifests express logical placement only (topology spread
-across cluster nodes, `k8s/deployment.yaml:28-34`), which is an
+across cluster nodes, `k8s/deployment.yaml:29-35`), which is an
 availability control, not physical siting under PE-18.
 
 **Evidence:** N/A — inherited from CSP FedRAMP High P-ATO; see docs/SSP.md Shared Responsibility Model section.
@@ -2281,7 +2322,7 @@ methodology, a risk register, and a periodic risk assessment report signed
 off by an authorizing official — which belongs to the organizational
 risk-management program and is Inherited, not implemented in code.
 
-**Evidence:** `.github/workflows/ci.yml:31-49` (gosec, govulncheck, trivy scan steps)
+**Evidence:** `.github/workflows/ci.yml:35-54` (gosec, govulncheck, trivy scan steps)
 
 ---
 
@@ -2297,7 +2338,7 @@ aware), and `trivy` (container image scanning that fails the build
 outright on HIGH/CRITICAL findings). Together they cover source-level,
 dependency-level, and image-level vulnerability classes on every change.
 
-**Evidence:** `.github/workflows/ci.yml:31-49` (gosec, govulncheck, trivy), `SECURITY.md:18-23`
+**Evidence:** `.github/workflows/ci.yml:35-54` (gosec, govulncheck, trivy), `SECURITY.md:18-23`
 
 ---
 
@@ -2314,7 +2355,7 @@ of risk response: a POA&M process for tracking accepted/mitigated/
 transferred risks that can't simply be blocked at build time, and the
 authorizing official's risk-acceptance decisions.
 
-**Evidence:** `.github/workflows/ci.yml:44-49` (trivy exit-code gate)
+**Evidence:** `.github/workflows/ci.yml:49-54` (trivy exit-code gate)
 
 ---
 
@@ -2385,7 +2426,7 @@ built and, on `main`, signed. No change reaches a distributable artifact
 without passing through this sequence, which is the concrete SDLC
 evidence rather than a paper process.
 
-**Evidence:** `.github/workflows/ci.yml:12-98` (build-test-scan and push-and-sign jobs)
+**Evidence:** `.github/workflows/ci.yml:16-106` (build-test-scan and push-and-sign jobs)
 
 ---
 
@@ -2439,7 +2480,7 @@ job token is scoped to `contents: read` only, while `packages: write` and
 sign job that actually needs them — rather than a single job holding a
 blanket grant for its entire run.
 
-**Evidence:** `app/main.go:39` (middleware composition), `k8s/deployment.yaml:42-46` (container securityContext), `k8s/networkpolicy.yaml:1-8` (default-deny), `.github/workflows/ci.yml:14-16` (build-test-scan job: contents:read only), `.github/workflows/ci.yml:77-80` (push-and-sign job: additional grants scoped to signing)
+**Evidence:** `app/main.go:39` (middleware composition), `k8s/deployment.yaml:43-47` (container securityContext), `k8s/networkpolicy.yaml:1-8` (default-deny), `.github/workflows/ci.yml:18-19` (build-test-scan job: contents:read only), `.github/workflows/ci.yml:82-85` (push-and-sign job: additional grants scoped to signing)
 
 ---
 
@@ -2456,7 +2497,7 @@ Inherited is the vendor-risk evaluation of those external services
 themselves (their own compliance status, uptime SLAs, incident history),
 which is an organizational SA-9 assessment, not a repo artifact.
 
-**Evidence:** `.github/workflows/ci.yml:89-98` (cosign/ghcr usage), `Dockerfile:9` (gcr.io distroless base)
+**Evidence:** `.github/workflows/ci.yml:94-106` (cosign/ghcr usage), `Dockerfile:11` (gcr.io distroless base)
 
 ---
 
@@ -2468,11 +2509,14 @@ which is an organizational SA-9 assessment, not a repo artifact.
 The entire system is under git version control with every change flowing
 through the same CI gate. Build inputs are pinned rather than floating:
 the Go toolchain version is fixed in both `go.mod` and the CI `setup-go`
-step, and the Docker builder/runtime base images are pinned to specific
-tagged releases rather than `latest`, so builds are reproducible and
-toolchain/base-image changes are explicit, reviewable diffs.
+step, the Docker builder/runtime base images are pinned by content digest
+rather than a mutable tag, and every third-party GitHub Action the
+pipeline uses (including first-party `actions/*` steps) is pinned to a
+commit SHA — so builds are genuinely reproducible, and any
+toolchain/base-image/action change is an explicit, reviewable diff rather
+than a silent drift the next time a floating tag moves.
 
-**Evidence:** `app/go.mod:3` (go 1.24), `.github/workflows/ci.yml:19-21` (setup-go pinned to 1.24), `Dockerfile:2,9` (golang:1.24, distroless-debian12:nonroot)
+**Evidence:** `app/go.mod:3` (go 1.24), `.github/workflows/ci.yml:23-25` (setup-go pinned to 1.24), `Dockerfile:2,11` (digest-pinned golang:1.24, distroless-debian12:nonroot), `.github/workflows/ci.yml:21,23,63,72,87` (first-party actions pinned to commit SHAs)
 
 ---
 
@@ -2488,7 +2532,7 @@ the race detector with coverage in CI, alongside `gosec` and
 `govulncheck`, so functional and security-relevant behavior are both
 evaluated pre-merge.
 
-**Evidence:** `app/main_test.go:62-78` (security headers test), `app/main_test.go:80-94` (panic-recovery no-leak test), `.github/workflows/ci.yml:27-29` (go test -race -cover)
+**Evidence:** `app/main_test.go:66-82` (security headers test), `app/main_test.go:84-99` (panic-recovery no-leak test), `.github/workflows/ci.yml:31-33` (go test -race -cover)
 
 ---
 
@@ -2504,7 +2548,7 @@ standard library and toolchain are in scope for vulnerability scanning.
 That standard is enforced by tooling (`govulncheck`, `gosec`), not left
 to convention.
 
-**Evidence:** `app/go.mod:1-5` (no require block), `.github/workflows/ci.yml:31-39` (gosec, govulncheck)
+**Evidence:** `app/go.mod:1-5` (no require block), `.github/workflows/ci.yml:35-44` (gosec, govulncheck)
 
 ---
 
@@ -2570,7 +2614,7 @@ immediately as scan findings or a stale pin. The zero-third-party-
 dependency posture also means there is no vendored or abandoned
 dependency that could silently age out of support.
 
-**Evidence:** `app/go.mod:3` (go 1.24), `.github/workflows/ci.yml:36-39` (govulncheck)
+**Evidence:** `app/go.mod:3` (go 1.24), `.github/workflows/ci.yml:41-44` (govulncheck)
 
 ---
 
@@ -2650,12 +2694,19 @@ resource consumption so one workload cannot starve the namespace.
 
 Three NetworkPolicies enforce a default-deny boundary around the
 workload: all ingress and egress is denied by default, an explicit allow
-rule permits inbound TCP 8443 only, and a second explicit allow rule
-permits outbound DNS (53/udp+tcp) to the `kube-system` namespace only —
-nothing else may leave the pod. This is a positive-allowlist boundary,
-not a blocklist.
+rule permits inbound TCP 8443, and a second explicit allow rule permits
+outbound DNS (53/udp+tcp) to the `kube-system` namespace only — nothing
+else may leave the pod. The egress side and the port restriction on
+ingress are a positive-allowlist boundary; the *ingress source* on 8443 is
+intentionally left unrestricted (no `from:` selector) because this is a
+deliberately public endpoint (see AC-22), not a defect. A deployment
+sitting behind a dedicated ingress controller could tighten `from:` to
+that controller's namespace; whether doing so would also need to account
+for kubelet-originated liveness/readiness/startup probe traffic is
+CNI-implementation-dependent and should be verified against the specific
+CNI in use before adding that restriction.
 
-**Evidence:** `k8s/networkpolicy.yaml:1-8` (default-deny-all), `k8s/networkpolicy.yaml:10-23` (allow-https-ingress), `k8s/networkpolicy.yaml:25-45` (allow-dns-egress)
+**Evidence:** `k8s/networkpolicy.yaml:1-8` (default-deny-all), `k8s/networkpolicy.yaml:10-23` (allow-https-ingress, no source restriction), `k8s/networkpolicy.yaml:25-44` (allow-dns-egress)
 
 ---
 
@@ -2700,7 +2751,7 @@ implement is the key's actual lifecycle: issuance, rotation, and
 revocation are handled by an external PKI/cert-manager process or the
 CSP's certificate service, Inherited.
 
-**Evidence:** `k8s/deployment.yaml:75-78` (read-only tls mount), `k8s/deployment.yaml:81-85` (secret volume, mode 0440)
+**Evidence:** `k8s/deployment.yaml:77-79` (read-only tls mount), `k8s/deployment.yaml:80-84` (secret volume, mode 0440)
 
 ---
 
@@ -2709,13 +2760,20 @@ CSP's certificate service, Inherited.
 **Status:** Implemented
 **Responsible role:** Customer (this repository)
 
-The container image is built with `GOFIPS140=latest`, enabling Go's
-native FIPS 140-3 cryptographic module (available since Go 1.24) for all
-TLS operations. `go.mod` additionally sets `godebug fips140=on` so the
-built binary defaults to FIPS mode regardless of runtime environment
-variables.
+The container image is built with `GOFIPS140=v1.0.0`, which pins the
+build to a specific, versioned Go Cryptographic Module rather than the
+floating `latest` alias (which tracks Go's in-development stdlib
+snapshot and is explicitly documented as not validated). `go.mod`
+additionally sets `godebug fips140=on` so the built binary defaults to
+FIPS mode regardless of runtime environment variables. Whether `v1.0.0`
+specifically corresponds to a certificate on NIST's CMVP validated-modules
+list should be confirmed against the current CMVP listing before this is
+cited as evidence of validation in a real submission; `GOFIPS140=certified`
+is Go's own alias for "whatever the latest CMVP-certified version is" and
+is the more future-proof choice if that mapping matters more than exact
+version pinning.
 
-**Evidence:** `Dockerfile:6` (GOFIPS140=latest), `app/go.mod:5` (godebug fips140=on), `app/main.go:48-50` (tls.Config MinVersion TLS 1.2)
+**Evidence:** `Dockerfile:8` (GOFIPS140=v1.0.0), `app/go.mod:5` (godebug fips140=on), `app/main.go:48-50` (tls.Config MinVersion TLS 1.2)
 
 ---
 
@@ -2746,7 +2804,7 @@ side is implemented. Issuance from an approved CA and the surrounding PKI
 trust chain is an organizational/CSP-provided service, not code in this
 repository, and is Inherited.
 
-**Evidence:** `k8s/deployment.yaml:75-78,81-85` (tls Secret mount)
+**Evidence:** `k8s/deployment.yaml:77-79,80-84` (tls Secret mount)
 
 ---
 
@@ -2833,12 +2891,11 @@ addressed under SC-8/SC-13, not as a distinct session mechanism here.
 
 The application holds no data at rest: it has no database, no persistent
 volume, and never writes application data to disk. The container's root
-filesystem is mounted read-only, and the single writable mount (`/tmp`, a
-size-capped `emptyDir`) exists only to satisfy the read-only-rootfs
-requirement and is never written to by application code — there is no
-PII/CUI or any other data-at-rest to protect.
+filesystem is mounted read-only and no writable volume of any kind is
+mounted — there is no PII/CUI or any other data-at-rest to protect, and
+no location where it could accumulate even by accident.
 
-**Evidence:** `k8s/deployment.yaml:79-80,86-88` (tmp emptyDir, unused by app code), `k8s/deployment.yaml:44` (readOnlyRootFilesystem: true)
+**Evidence:** `k8s/deployment.yaml:45` (readOnlyRootFilesystem: true), `k8s/deployment.yaml:76-84` (volumes: tls only, no writable mount)
 
 ---
 
@@ -2853,7 +2910,7 @@ Linux capabilities dropped, privilege escalation disabled, and the
 kernel primitives a process would need to escape its own execution
 context or interfere with sibling processes on the node.
 
-**Evidence:** `k8s/deployment.yaml:21-27` (pod securityContext), `k8s/deployment.yaml:42-46` (container securityContext)
+**Evidence:** `k8s/deployment.yaml:22-28` (pod securityContext), `k8s/deployment.yaml:43-47` (container securityContext)
 
 ---
 
@@ -2886,7 +2943,7 @@ only when a developer happens to touch that file. `trivy` additionally
 fails the build on HIGH/CRITICAL findings, forcing remediation before
 merge rather than deferring it to a backlog.
 
-**Evidence:** `.github/workflows/ci.yml:36-49` (govulncheck, trivy)
+**Evidence:** `.github/workflows/ci.yml:41-54` (govulncheck, trivy)
 
 ---
 
@@ -2902,7 +2959,7 @@ manager, and no interpreter, so even successfully injected script content
 has no runtime to execute in — malicious code has nowhere to run inside
 the container itself.
 
-**Evidence:** `Dockerfile:9-13` (distroless nonroot final stage, no shell/package manager)
+**Evidence:** `Dockerfile:11-15` (distroless nonroot final stage, no shell/package manager)
 
 ---
 
@@ -2918,7 +2975,7 @@ What's Inherited is the downstream half: shipping that stdout stream into
 a SIEM/log-aggregation pipeline and alerting on it is a cluster-level/
 organizational capability this repo does not itself operate.
 
-**Evidence:** `app/main.go:140-160` (withAccessLog), `app/main.go:119-128` (accessLogEntry fields)
+**Evidence:** `app/main.go:140-177` (withAccessLog), `app/main.go:119-128` (accessLogEntry fields)
 
 ---
 
@@ -2934,7 +2991,7 @@ subscribing to vendor/agency directives, triaging advisories outside what
 automated scanners cover, and directing time-bound remediation — is
 Inherited, not code in this repo.
 
-**Evidence:** `.github/workflows/ci.yml:36-49` (govulncheck, trivy)
+**Evidence:** `.github/workflows/ci.yml:41-54` (govulncheck, trivy)
 
 ---
 
@@ -2950,7 +3007,7 @@ with the panic detail never reaching the response body. Both run under
 `go test` in CI on every push/PR, so a regression in either function
 fails the build.
 
-**Evidence:** `app/main_test.go:62-78` (TestSecurityHeadersPresent), `app/main_test.go:80-94` (TestPanicRecoveryReturns500WithoutLeakingDetail), `.github/workflows/ci.yml:27-29`
+**Evidence:** `app/main_test.go:66-82` (TestSecurityHeadersPresent), `app/main_test.go:84-99` (TestPanicRecoveryReturns500WithoutLeakingDetail), `.github/workflows/ci.yml:31-33`
 
 ---
 
@@ -2960,12 +3017,14 @@ fails the build.
 **Responsible role:** Customer (this repository)
 
 Every image built from a push to `main` is signed with `cosign` using
-keyless, OIDC-based sigstore signing — no long-lived private signing key
-exists to be stolen. Consumers can verify the signature against the
+keyless, OIDC-based sigstore signing, by digest rather than by the
+mutable `:sha`-tag — no long-lived private signing key exists to be
+stolen, and there's no tag-reassignment window between push and sign for
+an attacker to exploit. Consumers can verify the signature against the
 transparency log before deploying, detecting any tampering between build
 and deployment.
 
-**Evidence:** `.github/workflows/ci.yml:89-98` (cosign install and sign steps)
+**Evidence:** `.github/workflows/ci.yml:94-106` (cosign install and sign steps)
 
 ---
 
@@ -3013,7 +3072,7 @@ internal detail is ever exposed to the client. A dedicated test panics
 with a string containing "internal secret detail" and asserts the
 response body never contains it.
 
-**Evidence:** `app/main.go:107-117` (withRecovery), `app/main_test.go:80-94` (verifies no leaked detail)
+**Evidence:** `app/main.go:107-117` (withRecovery), `app/main_test.go:84-99` (verifies no leaked detail)
 
 ---
 
@@ -3022,10 +3081,16 @@ response body never contains it.
 **Status:** Hybrid
 **Responsible role:** Shared — Customer (this repository) / Organization
 
-The application's own log schema is designed to never contain PII/CUI —
-every field (timestamp, request ID, method, path, status, duration,
-remote address, user agent) is operational metadata, so there is nothing
-sensitive to over-retain by design. The retention schedule and
+The application's own log schema contains no application-supplied PII/CUI
+by design — there is no user data of any kind to log in the first place.
+`remote_addr` is the one field worth naming explicitly: an IP address is
+a linkable identifier under NIST SP 800-122, retained here as an
+operational/security-investigation field (correlating requests, spotting
+abuse patterns), not because it's needed for the application's function.
+For this specific system (no accounts, no CUI, a demo endpoint) the
+practical sensitivity is low, but a real deployment's records-management
+policy should still cover `remote_addr` retention/redaction explicitly
+rather than assume the log is PII-free. The retention schedule and
 disposition process for wherever those logs land downstream is an
 organizational records-management function, Inherited.
 
@@ -3046,7 +3111,7 @@ container memory requests/limits that bound the process's address space
 and by the dropped-capabilities/no-privilege-escalation container
 securityContext.
 
-**Evidence:** `Dockerfile:6` (CGO_ENABLED=0), `k8s/deployment.yaml:47-53` (resource requests/limits), `k8s/deployment.yaml:42-46` (securityContext)
+**Evidence:** `Dockerfile:8` (CGO_ENABLED=0), `k8s/deployment.yaml:48-54` (resource requests/limits), `k8s/deployment.yaml:43-47` (securityContext)
 
 ---
 
@@ -3080,7 +3145,7 @@ continuous scanning of every component that does exist. The formal SCRM
 plan document itself — governance, roles, escalation paths — is an
 organizational artifact, Inherited.
 
-**Evidence:** `app/go.mod:1-5` (no third-party dependencies), `.github/workflows/ci.yml:51-61` (SBOM generation)
+**Evidence:** `app/go.mod:1-5` (no third-party dependencies), `.github/workflows/ci.yml:56-66` (SBOM generation)
 
 ---
 
@@ -3091,11 +3156,11 @@ organizational artifact, Inherited.
 
 `go.mod` declares no third-party dependencies at all — the entire
 application is Go standard library plus the Go/distroless toolchain,
-which collapses the supply chain to just two pinned, well-known upstream
-sources (the Go toolchain and the distroless base image) rather than a
-sprawling transitive dependency tree.
+which collapses the supply chain to just two digest-pinned, well-known
+upstream sources (the Go toolchain and the distroless base image) rather
+than a sprawling transitive dependency tree.
 
-**Evidence:** `app/go.mod:1-5` (empty require list), `Dockerfile:2,9` (pinned golang:1.24 and distroless-debian12:nonroot base images)
+**Evidence:** `app/go.mod:1-5` (empty require list), `Dockerfile:2,11` (golang:1.24 and distroless-debian12:nonroot base images, both pinned by `@sha256` digest)
 
 ---
 
@@ -3109,7 +3174,7 @@ Materials enumerating every component in the final image, uploaded as a
 build artifact alongside the image itself, giving downstream consumers a
 verifiable record of exactly what's inside.
 
-**Evidence:** `.github/workflows/ci.yml:51-61` (SBOM generation and upload steps)
+**Evidence:** `.github/workflows/ci.yml:56-66` (SBOM generation and upload steps)
 
 ---
 
@@ -3178,7 +3243,7 @@ deploy time; that policy enforcement is a cluster/organizational
 responsibility that would need to be added for the signature to actually
 gate deployment, not just be available for audit.
 
-**Evidence:** `.github/workflows/ci.yml:91-98` (cosign sign step), `.github/workflows/ci.yml:51-61` (SBOM as tamper-evidence baseline)
+**Evidence:** `.github/workflows/ci.yml:96-106` (cosign sign step), `.github/workflows/ci.yml:56-66` (SBOM as tamper-evidence baseline)
 
 ---
 
@@ -3193,7 +3258,7 @@ surface, and `trivy` inspects the assembled container image — three
 independent inspection passes on every single push and pull request, not
 a periodic or sampled check.
 
-**Evidence:** `.github/workflows/ci.yml:31-49` (gosec, govulncheck, trivy)
+**Evidence:** `.github/workflows/ci.yml:35-54` (gosec, govulncheck, trivy)
 
 ---
 
@@ -3203,13 +3268,21 @@ a periodic or sampled check.
 **Responsible role:** Customer (this repository)
 
 The SBOM provides a verifiable enumeration of every component's identity
-and version in the final image, and the `cosign` signature lets a
-consumer cryptographically verify that the image they received is the
-exact one this pipeline built — together they let a deployer confirm
-both what's inside the image and that it's authentic, unmodified output
-of this repo's build.
+and version in the final image, and the `cosign` signature (applied to
+the pushed image's digest, not its mutable tag — see SI-7) lets a
+consumer who deploys `ghcr.io/<repo>@<that digest>` cryptographically
+verify it's the exact image this pipeline built. That verifiability does
+not currently extend to `k8s/deployment.yaml`, which references the
+locally-built `hello-fedramp:latest` tag (this repository's existing
+local-dev convention, see README) rather than the signed
+`ghcr.io/<repo>@sha256:...` artifact — so as committed, nothing in `k8s/`
+gives a cluster operator a way to confirm the *deployed* image matches
+the *signed* one. Closing that gap requires either a kustomize `images:`
+override pointing at the signed digest before `kubectl apply`, or an
+admission-controller policy that verifies the cosign signature at deploy
+time (see SR-9), neither of which this repository currently implements.
 
-**Evidence:** `.github/workflows/ci.yml:51-61` (SBOM), `.github/workflows/ci.yml:91-98` (cosign sign)
+**Evidence:** `.github/workflows/ci.yml:56-66` (SBOM), `.github/workflows/ci.yml:96-106` (cosign sign by digest), `k8s/deployment.yaml:38` (image: hello-fedramp:latest — not the signed digest)
 
 ---
 
