@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # Catches newly disclosed CVEs against unchanged code (stdlib, base
+    # image) that a change-triggered-only pipeline would never rerun for.
+    - cron: '0 6 * * 1'
 
 permissions:
   contents: read
@@ -14,9 +18,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: '1.24'
 
@@ -29,9 +33,10 @@ jobs:
         run: go test -race -cover ./...
 
       - name: gosec (SAST)
-        uses: securego/gosec@d4617f51baf75f4f809066386a4f9d27b3ac3e46 # v2.21.4
-        with:
-          args: ./app/...
+        working-directory: app
+        run: |
+          go install github.com/securego/gosec/v2/cmd/gosec@v2.21.4
+          gosec ./...
 
       - name: govulncheck (dependency/vuln scan)
         run: |
@@ -55,7 +60,7 @@ jobs:
           format: spdx-json
           output-file: sbom.spdx.json
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sbom
           path: sbom.spdx.json
@@ -64,7 +69,7 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         run: docker save hello-fedramp:${{ github.sha }} -o ${{ github.sha }}.tar
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         with:
           name: image-${{ github.sha }}
@@ -79,7 +84,7 @@ jobs:
       packages: write
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: image-${{ github.sha }}
 
@@ -95,4 +100,7 @@ jobs:
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker tag hello-fedramp:${{ github.sha }} "$IMAGE:${{ github.sha }}"
           docker push "$IMAGE:${{ github.sha }}"
-          cosign sign --yes "$IMAGE:${{ github.sha }}"
+          # Sign by digest, not by the mutable tag, to close the TOCTOU
+          # window between push and sign.
+          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE:${{ github.sha }}" | cut -d'@' -f2)
+          cosign sign --yes "$IMAGE@$DIGEST"
