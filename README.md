@@ -1,6 +1,6 @@
 # hello-world
 
-Minimal Python "Hello, World!" app, containerized and deployed on local Kubernetes (Docker Desktop).
+Minimal Go "Hello, World!" app, containerized and deployed on local Kubernetes (Docker Desktop).
 
 ## Run
 
