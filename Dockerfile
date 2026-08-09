@@ -1,12 +1,14 @@
 # syntax=docker/dockerfile:1
-FROM golang:1.24 AS build
+FROM golang:1.24@sha256:d2d2bc1c84f7e60d7d2438a3836ae7d0c847f4888464e7ec9ba3a1339a1ee804 AS build
 WORKDIR /src
 COPY app/go.mod ./
 COPY app/main.go ./
-ENV CGO_ENABLED=0 GOOS=linux GOFIPS140=latest
+# GOFIPS140=v1.0.0 pins the CMVP-validated Go Cryptographic Module. "latest"
+# tracks the in-development stdlib snapshot, not a validated module.
+ENV CGO_ENABLED=0 GOOS=linux GOFIPS140=v1.0.0
 RUN go build -trimpath -ldflags="-s -w" -o /out/server .
 
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:f5b485ea962d9bd1186b2f6b3a061191539b905b82ec395de78cbfae51f20e35
 COPY --from=build /out/server /server
 USER nonroot:nonroot
 EXPOSE 8443

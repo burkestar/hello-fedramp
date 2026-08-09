@@ -6,7 +6,8 @@ metadata:
   labels:
     app.kubernetes.io/name: hello-fedramp
 spec:
-  replicas: 2
+  # replicas intentionally omitted: k8s/hpa.yaml owns this field once the HPA
+  # is active. Setting it here would fight the HPA on every re-apply.
   revisionHistoryLimit: 3
   selector:
     matchLabels:
@@ -76,13 +77,8 @@ spec:
             - name: tls
               mountPath: /etc/tls
               readOnly: true
-            - name: tmp
-              mountPath: /tmp
       volumes:
         - name: tls
           secret:
             secretName: hello-fedramp-tls
             defaultMode: 0440
-        - name: tmp
-          emptyDir:
-            sizeLimit: 16Mi

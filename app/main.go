@@ -36,7 +36,7 @@ func main() {
 	certFile := envOr("TLS_CERT_FILE", defaultCertFile)
 	keyFile := envOr("TLS_KEY_FILE", defaultKeyFile)
 
-	handler := withRecovery(withSecurityHeaders(withAccessLog(logger, newMux())))
+	handler := withRecovery(logger, withSecurityHeaders(withAccessLog(logger, newMux())))
 
 	srv := &http.Server{
 		Addr:              addr,
@@ -104,11 +104,11 @@ func withSecurityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-func withRecovery(next http.Handler) http.Handler {
+func withRecovery(logger *log.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if rec := recover(); rec != nil {
-				log.Printf(`{"event":"panic_recovered","path":%q}`, r.URL.Path)
+				logger.Printf(`{"event":"panic_recovered","path":%q}`, r.URL.Path)
 				w.WriteHeader(http.StatusInternalServerError)
 			}
 		}()
@@ -141,21 +141,38 @@ func withAccessLog(logger *log.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
-		next.ServeHTTP(rec, r)
+		requestID := newRequestID()
 
-		entry := accessLogEntry{
-			Time:       start.UTC().Format(time.RFC3339Nano),
-			RequestID:  newRequestID(),
-			Method:     r.Method,
-			Path:       r.URL.Path,
-			Status:     rec.status,
-			DurationMS: time.Since(start).Milliseconds(),
-			RemoteAddr: r.RemoteAddr,
-			UserAgent:  r.UserAgent(),
-		}
-		if b, err := json.Marshal(entry); err == nil {
-			logger.Println(string(b))
-		}
+		// A defer, not a post-call block: a panic from next.ServeHTTP must still
+		// produce an access-log record (status 500) before propagating to
+		// withRecovery, which writes the actual error response.
+		defer func() {
+			p := recover()
+			status := rec.status
+			if p != nil {
+				status = http.StatusInternalServerError
+			}
+
+			entry := accessLogEntry{
+				Time:       start.UTC().Format(time.RFC3339Nano),
+				RequestID:  requestID,
+				Method:     r.Method,
+				Path:       r.URL.Path,
+				Status:     status,
+				DurationMS: time.Since(start).Milliseconds(),
+				RemoteAddr: r.RemoteAddr,
+				UserAgent:  r.UserAgent(),
+			}
+			if b, err := json.Marshal(entry); err == nil {
+				logger.Println(string(b))
+			}
+
+			if p != nil {
+				panic(p)
+			}
+		}()
+
+		next.ServeHTTP(rec, r)
 	})
 }
 
