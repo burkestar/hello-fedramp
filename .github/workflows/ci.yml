@@ -35,7 +35,7 @@ jobs:
       - name: gosec (SAST)
         working-directory: app
         run: |
-          go install github.com/securego/gosec/v2/cmd/gosec@v2.21.4
+          go install github.com/securego/gosec/v2/cmd/gosec@v2.28.0
           gosec ./...
 
       - name: govulncheck (dependency/vuln scan)
