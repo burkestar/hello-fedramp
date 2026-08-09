@@ -52,19 +52,21 @@ listener.
 
 ## CI
 
-Every push and pull request runs `go vet`, `go test -race -cover`, `gosec`
-(SAST), `govulncheck` (vulnerability scanning), a container build, and a
-`trivy` image scan that fails the build on HIGH/CRITICAL findings. Pushes
-to `main` additionally generate an SPDX SBOM and sign the built image with
-`cosign` (keyless, OIDC-based). See
+Every push, pull request, and a weekly Monday-morning schedule run `go vet`,
+`go test -race -cover`, `gosec` (SAST), `govulncheck` (vulnerability
+scanning), a container build, and a `trivy` image scan that fails the build
+on HIGH/CRITICAL findings, plus SBOM generation (SPDX). Pushes to `main`
+additionally sign the built image with `cosign` (keyless, OIDC-based,
+signing by digest). See
 [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ## Compliance documentation
 
 [docs/SSP.md](docs/SSP.md) is the System Security Plan: FIPS 199
 categorization, the shared-responsibility model assumed for the underlying
-platform, and a base-control-level walkthrough of all 216 controls in the
-FedRAMP High baseline that apply to a workload at this repository's
-authorization boundary, each cited against the actual code and manifests
-above. Read its "Scope and Honesty Caveat" section first — this is a
+platform, and a base-control-level walkthrough of 216 controls (the
+FedRAMP High baseline plus the organization-wide PM family) that apply to
+a workload at this repository's authorization boundary, each cited against
+the actual code and manifests above. Read its "Scope and Honesty Caveat"
+section first — this is a
 reference/demonstration artifact, not a real ATO package.
