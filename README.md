@@ -27,6 +27,38 @@ go vet ./...
 go test ./... -race -cover
 ```
 
+### Run it locally
+
+The server is TLS-only and refuses to start without a certificate, so
+generate a throwaway self-signed one first:
+
+```
+mkdir -p /tmp/tls
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+  -subj "/CN=localhost" \
+  -keyout /tmp/tls/tls.key -out /tmp/tls/tls.crt
+
+cd app
+TLS_CERT_FILE=/tmp/tls/tls.crt TLS_KEY_FILE=/tmp/tls/tls.key go run .
+```
+
+By default it listens on `:8443`; override with `ADDR=host:port` if needed.
+
+### Test it
+
+In another terminal, with the server above still running:
+
+```
+curl -k https://localhost:8443/
+curl -k https://localhost:8443/healthz
+curl -k https://localhost:8443/readyz
+```
+
+`-k` skips certificate verification since the cert above is self-signed.
+Each request also logs a structured JSON access-log line to the server's
+stdout. `Ctrl-C` stops the server (it shuts down gracefully within the
+15s grace period).
+
 ## Container build
 
 ```
